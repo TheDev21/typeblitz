@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TypeBlitz — Speed Test</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0c0f;
+      --surface: #13151a;
+      --border: #1e2128;
+      --accent: #e8ff47;
+      --accent2: #ff6b35;
+      --text: #e8eaf0;
+      --muted: #4a4f5e;
+      --correct: #5af0a0;
+      --wrong: #ff4d6a;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(232,255,71,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(232,255,71,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    /* Header */
+    header {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 60px;
+    }
+
+    .logo {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .logo span { color: var(--accent); }
+
+    .badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 2px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Stats bar */
+    .stats {
+      display: flex;
+      gap: 2px;
+      margin-bottom: 36px;
+      width: 100%;
+      max-width: 860px;
+    }
+
+    .stat-box {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 16px 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-box:first-child { border-radius: 6px 0 0 6px; }
+    .stat-box:last-child { border-radius: 0 6px 6px 0; }
+
+    .stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.6rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 6px;
+    }
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1;
+      transition: color 0.2s;
+    }
+    .stat-unit {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    #wpm-val { color: var(--accent); }
+    #acc-val { color: var(--correct); }
+    #timer-val { color: var(--text); }
+    #timer-val.urgent { color: var(--wrong); animation: pulse 0.5s infinite alternate; }
+
+    @keyframes pulse {
+      from { opacity: 1; }
+      to { opacity: 0.5; }
+    }
+
+    /* Timer bar */
+    .timer-bar-wrap {
+      width: 100%;
+      max-width: 860px;
+      height: 3px;
+      background: var(--border);
+      margin-bottom: 28px;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .timer-bar {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transform-origin: left;
+      transition: width 1s linear, background 0.3s;
+    }
+    .timer-bar.urgent { background: var(--wrong); }
+
+    /* Mode selector */
+    .mode-selector {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+
+    .mode-btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 8px 18px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      border-radius: 3px;
+      transition: all 0.15s;
+    }
+    .mode-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .mode-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+    /* Text area */
+    .text-area {
+      width: 100%;
+      max-width: 860px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 32px;
+      margin-bottom: 24px;
+      position: relative;
+      cursor: text;
+      min-height: 160px;
+      transition: border-color 0.2s;
+    }
+    .text-area:focus-within { border-color: var(--accent); }
+    .text-area.shake {
+      animation: shake 0.3s ease;
+    }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .words {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.25rem;
+      line-height: 2.2;
+      letter-spacing: 0.5px;
+      word-break: break-word;
+      user-select: none;
+    }
+
+    .char {
+      display: inline;
+      color: var(--muted);
+      transition: color 0.05s;
+      position: relative;
+    }
+    .char.correct { color: var(--correct); }
+    .char.wrong { color: var(--wrong); text-decoration: underline; text-decoration-color: var(--wrong); }
+    .char.cursor {
+      position: relative;
+    }
+    .char.cursor::before {
+      content: '';
+      position: absolute;
+      left: -1px;
+      top: 2px;
+      bottom: 2px;
+      width: 2px;
+      background: var(--accent);
+      border-radius: 1px;
+      animation: blink 0.8s infinite;
+    }
+    @keyframes blink {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* Hidden input */
+    #hidden-input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+
+    /* Hint text */
+    .hint {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 28px;
+      letter-spacing: 1px;
+    }
+
+    /* Result overlay */
+    .result-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(11,12,15,0.92);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      backdrop-filter: blur(8px);
+    }
+    .result-overlay.show { display: flex; animation: fadeIn 0.4s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 48px 56px;
+      text-align: center;
+      max-width: 480px;
+      width: 90%;
+      position: relative;
+      overflow: hidden;
+    }
+    .result-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+
+    .result-title {
+      font-size: 0.7rem;
+      font-family: 'Space Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .result-wpm {
+      font-size: 5rem;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .result-wpm-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 28px;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .result-stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 6px;
+    }
+    .result-stat-val {
+      font-size: 1.6rem;
+      font-weight: 800;
+    }
+    .result-stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.6rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      padding: 6px 18px;
+      border-radius: 2px;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 28px;
+    }
+
+    .restart-btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 6px;
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      transition: opacity 0.15s, transform 0.15s;
+    }
+    .restart-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+    .restart-btn:active { transform: translateY(0); }
+
+    /* Bottom restart */
+    .bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 8px;
+    }
+    .btn-secondary {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 10px 22px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.15s;
+    }
+    .btn-secondary:hover { border-color: var(--text); color: var(--text); }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .words { font-size: 1rem; }
+      .text-area { padding: 20px; }
+      .result-card { padding: 32px 24px; }
+      .result-wpm { font-size: 4rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <header>
+    <div class="logo">Type<span>Blitz</span></div>
+    <div class="badge">v1.0 · Speed Test</div>
+  </header>
+
+  <div class="mode-selector">
+    <button class="mode-btn active" data-time="30">30s</button>
+    <button class="mode-btn" data-time="60">60s</button>
+    <button class="mode-btn" data-time="120">120s</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat-box">
+      <div class="stat-label">WPM</div>
+      <div class="stat-value" id="wpm-val">0</div>
+      <div class="stat-unit">words / min</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Accuracy</div>
+      <div class="stat-value" id="acc-val">100%</div>
+      <div class="stat-unit">correct chars</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Time</div>
+      <div class="stat-value" id="timer-val">30</div>
+      <div class="stat-unit">seconds left</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Streak</div>
+      <div class="stat-value" id="streak-val" style="color: var(--accent2)">0</div>
+      <div class="stat-unit">correct in a row</div>
+    </div>
+  </div>
+
+  <div class="timer-bar-wrap">
+    <div class="timer-bar" id="timer-bar"></div>
+  </div>
+
+  <div class="text-area" id="text-area" onclick="document.getElementById('hidden-input').focus()">
+    <input id="hidden-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+    <div class="words" id="words-display"></div>
+  </div>
+
+  <div class="hint" id="hint">— click above or start typing to begin —</div>
+
+  <div class="bottom-bar">
+    <button class="btn-secondary" onclick="restartGame()">↺ Restart</button>
+  </div>
+</div>
+
+<!-- Result overlay -->
+<div class="result-overlay" id="result-overlay">
+  <div class="result-card">
+    <div class="result-title">Test Complete</div>
+    <div class="result-wpm" id="final-wpm">0</div>
+    <div class="result-wpm-label">Words Per Minute</div>
+    <div class="rank-badge" id="rank-badge"></div>
+    <div class="result-grid">
+      <div class="result-stat">
+        <div class="result-stat-val" id="final-acc" style="color: var(--correct)">—</div>
+        <div class="result-stat-label">Accuracy</div>
+      </div>
+      <div class="result-stat">
+        <div class="result-stat-val" id="final-chars" style="color: var(--text)">—</div>
+        <div class="result-stat-label">Characters</div>
+      </div>
+      <div class="result-stat">
+        <div class="result-stat-val" id="final-errors" style="color: var(--wrong)">—</div>
+        <div class="result-stat-label">Errors</div>
+      </div>
+      <div class="result-stat">
+        <div class="result-stat-val" id="final-streak" style="color: var(--accent2)">—</div>
+        <div class="result-stat-label">Best Streak</div>
+      </div>
+    </div>
+    <button class="restart-btn" onclick="restartGame()">Try Again</button>
+  </div>
+</div>
+
+<script>
+  const WORD_BANK = [
+    "the","be","to","of","and","a","in","that","have","it","for","not","on","with","he","as","you","do","at",
+    "this","but","his","by","from","they","we","say","her","she","or","an","will","my","one","all","would",
+    "there","their","what","so","up","out","if","about","who","get","which","go","me","when","make","can",
+    "like","time","no","just","him","know","take","people","into","year","your","good","some","could","them",
+    "see","other","than","then","now","look","only","come","its","over","think","also","back","after","use",
+    "two","how","our","work","first","well","way","even","new","want","because","any","these","give","day",
+    "most","us","great","between","need","large","often","hand","high","place","hold","turn","find","here",
+    "along","must","less","being","both","such","another","still","each","before","above","move","always",
+    "things","mind","across","under","state","never","become","small","tell","show","every","again","long",
+    "around","same","three","down","change","far","where","right","follow","act","though","might","few",
+    "keep","ask","through","different","point","end","run","next","without","open","seem","together","set",
+    "against","help","stop","stand","once","off","something","face","already","consider","appear","buy"
+  ];
+
+  let words = [];
+  let charIndex = 0;
+  let totalTyped = 0;
+  let errors = 0;
+  let streak = 0;
+  let bestStreak = 0;
+  let timer = null;
+  let timeLeft = 30;
+  let totalTime = 30;
+  let started = false;
+  let finished = false;
+
+  const wordsDisplay = document.getElementById('words-display');
+  const hiddenInput = document.getElementById('hidden-input');
+  const wpmVal = document.getElementById('wpm-val');
+  const accVal = document.getElementById('acc-val');
+  const timerVal = document.getElementById('timer-val');
+  const streakVal = document.getElementById('streak-val');
+  const timerBar = document.getElementById('timer-bar');
+  const hint = document.getElementById('hint');
+
+  // Mode buttons
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      totalTime = parseInt(btn.dataset.time);
+      restartGame();
+    });
+  });
+
+  function generateWords(count = 80) {
+    const arr = [];
+    for (let i = 0; i < count; i++) {
+      arr.push(WORD_BANK[Math.floor(Math.random() * WORD_BANK.length)]);
+    }
+    return arr;
+  }
+
+  function buildDisplay() {
+    wordsDisplay.innerHTML = '';
+    const fullText = words.join(' ');
+    for (let i = 0; i < fullText.length; i++) {
+      const span = document.createElement('span');
+      span.classList.add('char');
+      span.textContent = fullText[i] === ' ' ? '\u00A0' : fullText[i];
+      span.dataset.index = i;
+      wordsDisplay.appendChild(span);
+    }
+    updateCursor();
+  }
+
+  function updateCursor() {
+    document.querySelectorAll('.char').forEach(c => c.classList.remove('cursor'));
+    const chars = document.querySelectorAll('.char');
+    if (charIndex < chars.length) {
+      chars[charIndex].classList.add('cursor');
+      // Auto-scroll into view
+      chars[charIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+
+  function getFullText() {
+    return words.join(' ');
+  }
+
+  hiddenInput.addEventListener('input', (e) => {
+    if (finished) return;
+
+    const val = hiddenInput.value;
+    if (!val.length) return;
+
+    if (!started) startGame();
+
+    const typed = val[val.length - 1];
+    hiddenInput.value = '';
+
+    const fullText = getFullText();
+    if (charIndex >= fullText.length) return;
+
+    const expected = fullText[charIndex] === ' ' ? ' ' : fullText[charIndex];
+    const chars = document.querySelectorAll('.char');
+
+    totalTyped++;
+    if (typed === expected) {
+      chars[charIndex].classList.add('correct');
+      streak++;
+      if (streak > bestStreak) bestStreak = streak;
+    } else {
+      chars[charIndex].classList.add('wrong');
+      errors++;
+      streak = 0;
+      shakeArea();
+    }
+
+    charIndex++;
+    updateCursor();
+    updateStats();
+  });
+
+  hiddenInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace') {
+      if (!started || finished || charIndex === 0) return;
+      charIndex--;
+      const chars = document.querySelectorAll('.char');
+      chars[charIndex].classList.remove('correct', 'wrong');
+      if (chars[charIndex].classList.contains('wrong')) errors = Math.max(0, errors - 1);
+      streak = 0;
+      updateCursor();
+      updateStats();
+    }
+    if (e.key === 'Tab') { e.preventDefault(); restartGame(); }
+  });
+
+  function shakeArea() {
+    const area = document.getElementById('text-area');
+    area.classList.add('shake');
+    setTimeout(() => area.classList.remove('shake'), 300);
+  }
+
+  function startGame() {
+    started = true;
+    hint.textContent = '— tab to restart —';
+    timer = setInterval(() => {
+      timeLeft--;
+      timerVal.textContent = timeLeft;
+      timerBar.style.width = (timeLeft / totalTime * 100) + '%';
+
+      if (timeLeft <= 5) {
+        timerVal.classList.add('urgent');
+        timerBar.classList.add('urgent');
+      }
+
+      updateWPM();
+
+      if (timeLeft <= 0) endGame();
+    }, 1000);
+  }
+
+  function updateStats() {
+    const correct = totalTyped - errors;
+    const acc = totalTyped > 0 ? Math.round((correct / totalTyped) * 100) : 100;
+    accVal.textContent = acc + '%';
+    streakVal.textContent = streak;
+    if (streak > 0 && streak % 10 === 0) streakVal.style.animation = 'pulse 0.3s ease';
+    updateWPM();
+  }
+
+  function updateWPM() {
+    const elapsed = (totalTime - timeLeft) || 1;
+    const wpm = Math.round((totalTyped / 5) / (elapsed / 60));
+    wpmVal.textContent = Math.max(0, wpm);
+  }
+
+  function endGame() {
+    clearInterval(timer);
+    finished = true;
+    hiddenInput.blur();
+
+    const elapsed = totalTime;
+    const wpm = Math.round((totalTyped / 5) / (elapsed / 60));
+    const correct = totalTyped - errors;
+    const acc = totalTyped > 0 ? Math.round((correct / totalTyped) * 100) : 100;
+
+    document.getElementById('final-wpm').textContent = wpm;
+    document.getElementById('final-acc').textContent = acc + '%';
+    document.getElementById('final-chars').textContent = correct;
+    document.getElementById('final-errors').textContent = errors;
+    document.getElementById('final-streak').textContent = bestStreak;
+
+    // Rank
+    const badge = document.getElementById('rank-badge');
+    let rank, color;
+    if (wpm >= 120) { rank = '🏆 Legendary'; color = 'var(--accent)'; }
+    else if (wpm >= 90) { rank = '⚡ Pro Typist'; color = 'var(--correct)'; }
+    else if (wpm >= 60) { rank = '🔥 Skilled'; color = 'var(--accent2)'; }
+    else if (wpm >= 40) { rank = '✨ Intermediate'; color = '#a78bfa'; }
+    else { rank = '🌱 Beginner'; color = 'var(--muted)'; }
+    badge.textContent = rank;
+    badge.style.background = color + '22';
+    badge.style.color = color;
+    badge.style.border = '1px solid ' + color;
+
+    document.getElementById('result-overlay').classList.add('show');
+  }
+
+  function restartGame() {
+    clearInterval(timer);
+    words = generateWords(80);
+    charIndex = 0;
+    totalTyped = 0;
+    errors = 0;
+    streak = 0;
+    bestStreak = 0;
+    started = false;
+    finished = false;
+    timeLeft = totalTime;
+
+    wpmVal.textContent = '0';
+    accVal.textContent = '100%';
+    timerVal.textContent = totalTime;
+    timerVal.classList.remove('urgent');
+    streakVal.textContent = '0';
+    timerBar.style.width = '100%';
+    timerBar.classList.remove('urgent');
+    hint.textContent = '— click above or start typing to begin —';
+
+    document.getElementById('result-overlay').classList.remove('show');
+    buildDisplay();
+    hiddenInput.focus();
+  }
+
+  // Init
+  words = generateWords(80);
+  totalTime = 30;
+  timeLeft = 30;
+  buildDisplay();
+  hiddenInput.focus();
+</script>
+</body>
+</html>
